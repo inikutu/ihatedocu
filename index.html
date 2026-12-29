@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DocuKu — Alat PDF & Dokumen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Client-side Libraries for Real PDF & Document Operations -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --bg: #0b1118;
+      --surface: #141d2b;
+      --surface-hover: #192436;
+      --border: #1e2a3c;
+      --text: #f3f6fa;
+      --muted: #8b99ad;
+      --mint: #a7f3c4;
+      --mint-dark: #86e8ae;
+      --mint-bg: #162b26;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding-bottom: 92px;
+      min-height: 100vh;
+    }
+
+    .hero-card {
+      background: linear-gradient(145deg, #1b2f31 0%, #13212c 55%, #121c29 100%);
+      border: 1px solid #223842;
+      border-radius: 22px;
+    }
+
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+    }
+    .tool-card:hover {
+      background: var(--surface-hover);
+      border-color: #2c4057;
+      transform: translateY(-2px);
+    }
+    .tool-card:active {
+      transform: scale(0.98);
+    }
+
+    .cta-mint {
+      background: var(--mint);
+      color: #0b1f18;
+      font-weight: 700;
+      border-radius: 14px;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+    .cta-mint:hover {
+      background: var(--mint-dark);
+    }
+    .cta-mint:active {
+      transform: scale(0.98);
+    }
+
+    .drop-zone {
+      background: #101824;
+      border: 1.5px dashed #2a3a50;
+      border-radius: 18px;
+      transition: all 0.18s ease;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--mint);
+      background: #122126;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(11, 17, 24, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid #1a2433;
+      z-index: 50;
+      padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .nav-item i {
+      font-size: 18px;
+    }
+    .nav-item.active {
+      background: var(--mint-bg);
+      color: var(--mint);
+      font-weight: 600;
+    }
+
+    .doc-render-area {
+      font-family: 'Inter', Georgia, serif;
+      line-height: 1.6;
+      color: #111827;
+      background: #fff;
+      padding: 24px;
+    }
+    .doc-render-area h1, .doc-render-area h2, .doc-render-area h3 {
+      font-weight: 700;
+      margin-top: 1em;
+      margin-bottom: 0.4em;
+    }
+    .doc-render-area p { margin-bottom: 0.65em; }
+    .doc-render-area table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 12px 0;
+      font-size: 12px;
+    }
+    .doc-render-area th, .doc-render-area td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .doc-render-area th { background: #f1f5f9; font-weight: 600; }
+
+    select, input[type="text"], input[type="number"] {
+      background: #0f1621;
+      border: 1px solid #263448;
+      color: #f3f6fa;
+      border-radius: 12px;
+    }
+    select:focus, input[type="text"]:focus, input[type="number"]:focus {
+      outline: none;
+      border-color: var(--mint);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.22s ease both; }
+  </style>
+</head>
+<body>
+
+  <main class="max-w-xl mx-auto px-4 pt-5 pb-6">
+
+    <!-- BERANDA / HOME -->
+    <section id="home-view" class="fade-in">
+      <!-- Top Hero Card -->
+      <div class="hero-card p-6 mb-7">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold tracking-wider uppercase text-[#a7f3c4]">DocuKu</span>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8b99ad] bg-[#0e1621] border border-[#223244] px-2.5 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#a7f3c4]"></span>
+            100% Lokal
+          </span>
+        </div>
+        <h1 class="text-2xl sm:text-[26px] font-extrabold text-white tracking-tight leading-snug">
+          Konversi &amp; kelola PDF langsung dari perangkatmu.
+        </h1>
+        <p class="text-sm text-[#9aa8bc] mt-2 leading-relaxed">
+          Cepat, gratis, dan tanpa unggah ke server. Cocok untuk Word, Excel, gambar, gabung, dan kompres PDF.
+        </p>
+        <button onclick="selectTool('word-to-pdf')" class="cta-mint mt-5 px-6 py-3.5 text-sm inline-flex items-center gap-2">
+          <span>Mulai konversi</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </div>
+
+      <!-- Section Heading -->
+      <h2 class="text-xl font-extrabold text-white tracking-tight mb-4">Akses cepat</h2>
+
+      <!-- 2-Column Grid matching screenshot -->
+      <div id="tools-grid" class="grid grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- WORKSPACE VIEW -->
+    <section id="workspace-view" class="hidden fade-in">
+      <button onclick="goHome()" class="inline-flex items-center gap-2 text-sm font-semibold text-[#8b99ad] hover:text-[#a7f3c4] mb-5 transition">
+        <i class="fa-solid fa-arrow-left text-xs"></i>
+        <span>Kembali</span>
+      </button>
+
+      <div class="tool-card p-5 sm:p-6">
+        <!-- Tool Header -->
+        <div class="flex items-start gap-3.5 mb-5">
+          <div class="w-11 h-11 rounded-xl bg-[#162b26] border border-[#214239] flex items-center justify-center text-[#a7f3c4] text-lg shrink-0">
+            <i id="ws-icon" class="fa-solid fa-file-pdf"></i>
+          </div>
+          <div>
+            <h2 id="ws-title" class="text-xl font-extrabold text-white leading-tight"></h2>
+            <p id="ws-desc" class="text-xs sm:text-sm text-[#8b99ad] mt-1"></p>
+          </div>
+        </div>
+
+        <!-- Upload Area -->
+        <div id="drop-zone" class="drop-zone p-8 text-center cursor-pointer">
+          <input type="file" id="file-input" class="hidden" />
+          <div class="w-12 h-12 mx-auto rounded-full bg-[#162b26] text-[#a7f3c4] flex items-center justify-center text-lg mb-3">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div class="cta-mint inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+            <span id="upload-btn-text">Pilih File</span>
+          </div>
+          <p class="text-xs text-[#8b99ad] mt-3">atau tarik &amp; jatuhkan file ke sini</p>
+          <p id="ws-accept-hint" class="text-[11px] text-[#64748b] mt-1"></p>
+        </div>
+
+        <!-- File List -->
+        <div id="file-list-container" class="hidden mt-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-[#8b99ad] uppercase tracking-wider">File (<span id="file-count">0</span>)</span>
+            <button onclick="clearFiles()" class="text-xs font-semibold text-[#f87171] hover:underline">Hapus semua</button>
+          </div>
+          <ul id="file-list" class="space-y-2 max-h-52 overflow-y-auto"></ul>
+        </div>
+
+        <!-- Tool Options -->
+        <div id="tool-options" class="hidden mt-5 p-4 rounded-2xl bg-[#0f1621] border border-[#1f2c3f] space-y-3"></div>
+
+        <!-- Process CTA -->
+        <div id="action-container" class="hidden mt-5">
+          <button id="process-btn" onclick="processCurrentTool()" class="cta-mint w-full py-3.5 text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+            <span>Proses sekarang</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Status -->
+        <div id="status-box" class="hidden mt-5 p-3.5 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-3">
+          <div id="status-spinner" class="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full shrink-0"></div>
+          <span id="status-text">Memproses...</span>
+        </div>
+
+        <!-- Result -->
+        <div id="result-box" class="hidden mt-5 p-5 rounded-2xl bg-[#122620] border border-[#234d3f] text-center">
+          <div class="w-10 h-10 rounded-full bg-[#a7f3c4] text-[#0b1f18] flex items-center justify-center mx-auto mb-2.5 text-sm">
+            <i class="fa-solid fa-check"></i>
+          </div>
+          <h3 class="text-base font-bold text-white">Selesai diproses</h3>
+          <p id="result-detail" class="text-xs text-[#9bd6b5] mt-1 mb-4"></p>
+          <div class="flex flex-wrap justify-center gap-2.5">
+            <a id="download-link" class="cta-mint inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer">
+              <i class="fa-solid fa-download text-xs"></i> Unduh File
+            </a>
+            <button onclick="resetWorkspace()" class="px-4 py-2.5 rounded-xl bg-[#141d2b] border border-[#28384e] text-[#cbd5e1] text-sm font-medium hover:border-[#a7f3c4] transition">
+              Ulangi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="render-staging" class="fixed -left-[9999px] top-0 w-[794px] bg-white"></div>
+    </section>
+
+  </main>
+
+  <!-- Fixed Bottom Navigation Bar matching screenshot -->
+  <nav class="bottom-nav">
+    <div class="max-w-xl mx-auto grid grid-cols-5 gap-1">
+      <button onclick="goHome()" id="nav-home" class="nav-item active">
+        <i class="fa-solid fa-house"></i>
+        <span>Beranda</span>
+      </button>
+      <button onclick="selectTool('word-to-pdf', 'nav-word')" id="nav-word" class="nav-item">
+        <i class="fa-regular fa-file-word"></i>
+        <span>Word</span>
+      </button>
+      <button onclick="selectTool('merge-pdf', 'nav-merge')" id="nav-merge" class="nav-item">
+        <i class="fa-regular fa-copy"></i>
+        <span>Gabung</span>
+      </button>
+      <button onclick="selectTool('split-pdf', 'nav-split')" id="nav-split" class="nav-item">
+        <i class="fa-solid fa-scissors"></i>
+        <span>Pisah</span>
+      </button>
+      <button onclick="selectTool('compress-pdf', 'nav-compress')" id="nav-compress" class="nav-item">
+        <i class="fa-solid fa-compress"></i>
+        <span>Kompres</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const TOOLS = [
+      { id: 'word-to-pdf', name: 'Word ke PDF', desc: 'Dokumen .docx ke PDF', icon: 'fa-file-word', accept: '.docx', acceptHint: 'Format: .docx', multiple: false, btnText: 'Pilih Word', navId: 'nav-word' },
+      { id: 'excel-to-pdf', name: 'Excel ke PDF', desc: 'Tabel .xlsx & .csv', icon: 'fa-file-excel', accept: '.xlsx,.xls,.csv', acceptHint: 'Format: .xlsx, .xls, .csv', multiple: false, btnText: 'Pilih Excel' },
+      { id: 'merge-pdf', name: 'Gabung PDF', desc: 'Satukan beberapa file', icon: 'fa-copy', accept: '.pdf', acceptHint: 'Pilih 2+ file .pdf', multiple: true, btnText: 'Pilih PDF', navId: 'nav-merge' },
+      { id: 'split-pdf', name: 'Pisah PDF', desc: 'Ekstrak atau pecah ZIP', icon: 'fa-scissors', accept: '.pdf', acceptHint: 'Format: .pdf', multiple: false, btnText: 'Pilih PDF', navId: 'nav-split' },
+      { id: 'compress-pdf', name: 'Kompres PDF', desc: 'Perkecil ukuran file', icon: 'fa-compress', accept: '.pdf', acceptHint: 'Format: .pdf', multiple: false, btnText: 'Pilih PDF', navId: 'nav-compress' },
+      { id: 'pdf-to-jpg', name: 'PDF ke JPG', desc: 'Halaman jadi gambar', icon: 'fa-file-image', accept: '.pdf', acceptHint: 'Format: .pdf', multiple: false, btnText: 'Pilih PDF' },
+      { id: 'jpg-to-pdf', name: 'Gambar ke PDF', desc: 'JPG, PNG & WebP', icon: 'fa-images', accept: 'image/jpeg,image/png,image/webp', acceptHint: 'Format: .jpg, .png, .webp', multiple: true, btnText: 'Pilih Gambar' },
+      { id: 'pdf-to-txt', name: 'PDF ke Teks', desc: 'Ekstrak teks ke .txt', icon: 'fa-file-lines', accept: '.pdf', acceptHint: 'Format: .pdf', multiple: false, btnText: 'Pilih PDF' },
+      { id: 'rotate-pdf', name: 'Putar PDF', desc: 'Rotasi 90° / 180° / 270°', icon: 'fa-rotate-right', accept: '.pdf', acceptHint: 'Format: .pdf', multiple: false, btnText: 'Pilih PDF' },
+      { id: 'watermark-pdf', name: 'Watermark', desc: 'Cap teks transparan', icon: 'fa-stamp', accept: '.pdf', acceptHint: 'Format: .pdf', multiple: false, btnText: 'Pilih PDF' }
+    ];
+
+    let activeTool = null, selectedFiles = [], currentDownloadUrl = null;
+
+    function setActiveNav(navId) {
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById(navId || 'nav-home');
+      if (target) target.classList.add('active');
+    }
+
+    function renderTools() {
+      const grid = document.getElementById('tools-grid');
+      grid.innerHTML = '';
+      TOOLS.forEach(tool => {
+        const card = document.createElement('button');
+        card.onclick = () => selectTool(tool.id, tool.navId);
+        card.className = 'tool-card p-4 sm:p-5 text-left flex flex-col justify-between min-h-[118px] focus:outline-none';
+        card.innerHTML = `
+          <div class="text-[#a7f3c4] text-xl mb-3">
+            <i class="fa-solid ${tool.icon}"></i>
+          </div>
+          <div>
+            <h3 class="text-[15px] sm:text-base font-bold text-white leading-snug">${tool.name}</h3>
+            <p class="text-xs text-[#8b99ad] mt-1">${tool.desc}</p>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function goHome() {
+      activeTool = null;
+      clearFiles();
+      document.getElementById('workspace-view').classList.add('hidden');
+      document.getElementById('home-view').classList.remove('hidden');
+      setActiveNav('nav-home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function selectTool(toolId, navId) {
+      const tool = TOOLS.find(t => t.id === toolId);
+      if (!tool) return;
+      activeTool = tool;
+      clearFiles();
+      document.getElementById('home-view').classList.add('hidden');
+      document.getElementById('workspace-view').classList.remove('hidden');
+      setActiveNav(navId || tool.navId || 'nav-home');
+
+      document.getElementById('ws-icon').className = `fa-solid ${tool.icon}`;
+      document.getElementById('ws-title').textContent = tool.name;
+      document.getElementById('ws-desc').textContent = tool.desc;
+      document.getElementById('upload-btn-text').textContent = tool.btnText;
+      document.getElementById('ws-accept-hint').textContent = tool.acceptHint;
+
+      const input = document.getElementById('file-input');
+      input.accept = tool.accept;
+      input.multiple = tool.multiple;
+      input.value = '';
+      renderToolOptions(tool.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderToolOptions(toolId) {
+      const optBox = document.getElementById('tool-options');
+      optBox.innerHTML = '';
+      if (toolId === 'rotate-pdf') {
+        optBox.innerHTML = `<label class="block text-xs font-semibold text-[#8b99ad]">Sudut Rotasi</label>
+          <select id="opt-rotate" class="w-full px-3.5 py-2.5 text-sm">
+            <option value="90">90° Searah Jarum Jam</option>
+            <option value="180">180° (Terbalik)</option>
+            <option value="270">270° (Berlawanan)</option>
+          </select>`;
+      } else if (toolId === 'watermark-pdf') {
+        optBox.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-[#8b99ad] mb-1">Teks</label>
+            <input id="opt-watermark-text" type="text" value="KONFIDENSIAL" class="w-full px-3.5 py-2.5 text-sm" /></div>
+          <div><label class="block text-xs font-semibold text-[#8b99ad] mb-1">Transparansi (0.1 - 0.8)</label>
+            <input id="opt-watermark-opacity" type="number" step="0.05" min="0.1" max="0.8" value="0.22" class="w-full px-3.5 py-2.5 text-sm" /></div>
+        </div>`;
+      } else if (toolId === 'split-pdf') {
+        optBox.innerHTML = `<label class="block text-xs font-semibold text-[#8b99ad] mb-1">Rentang Halaman (kosongkan = pisah semua)</label>
+          <input id="opt-split-range" type="text" placeholder="Contoh: 1-3, 5" class="w-full px-3.5 py-2.5 text-sm" />`;
+      } else if (toolId === 'compress-pdf') {
+        optBox.innerHTML = `<label class="block text-xs font-semibold text-[#8b99ad] mb-1">Tingkat Kompresi</label>
+          <select id="opt-compress-level" class="w-full px-3.5 py-2.5 text-sm">
+            <option value="0.6">Tinggi (Ukuran paling kecil)</option>
+            <option value="0.75" selected>Seimbang</option>
+            <option value="0.88">Ringan (Kualitas tajam)</option>
+          </select>`;
+      } else if (toolId === 'pdf-to-jpg') {
+        optBox.innerHTML = `<label class="block text-xs font-semibold text-[#8b99ad] mb-1">Resolusi Gambar</label>
+          <select id="opt-jpg-scale" class="w-full px-3.5 py-2.5 text-sm">
+            <option value="1.5">Standar</option>
+            <option value="2" selected>Tinggi</option>
+            <option value="3">Sangat Tinggi</option>
+          </select>`;
+      }
+    }
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); handleFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+    function handleFiles(files) {
+      if (!files || !files.length) return;
+      selectedFiles = activeTool.multiple ? [...selectedFiles, ...Array.from(files)] : [files[0]];
+      updateFileUI();
+    }
+    function removeFile(i) { selectedFiles.splice(i, 1); updateFileUI(); }
+    function clearFiles() {
+      selectedFiles = [];
+      if (currentDownloadUrl) { URL.revokeObjectURL(currentDownloadUrl); currentDownloadUrl = null; }
+      ['file-list-container', 'tool-options', 'action-container', 'status-box', 'result-box'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    }
+    function resetWorkspace() { clearFiles(); fileInput.value = ''; }
+    function formatBytes(b) {
+      if (!b) return '0 B';
+      const k = 1024, s = ['B', 'KB', 'MB', 'GB'], i = Math.floor(Math.log(b) / Math.log(k));
+      return parseFloat((b / Math.pow(k, i)).toFixed(2)) + ' ' + s[i];
+    }
+    function updateFileUI() {
+      const container = document.getElementById('file-list-container'), list = document.getElementById('file-list'), optBox = document.getElementById('tool-options');
+      list.innerHTML = '';
+      if (!selectedFiles.length) { clearFiles(); return; }
+      document.getElementById('file-count').textContent = selectedFiles.length;
+      selectedFiles.forEach((f, i) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-3 bg-[#0f1621] border border-[#1f2c3f] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm';
+        li.innerHTML = `<div class="flex items-center gap-2.5 min-w-0"><i class="fa-regular fa-file text-[#a7f3c4]"></i><span class="truncate text-white font-medium">${f.name}</span><span class="text-xs text-[#8b99ad] shrink-0">${formatBytes(f.size)}</span></div><button onclick="removeFile(${i})" class="text-[#8b99ad] hover:text-[#f87171] px-1"><i class="fa-solid fa-xmark"></i></button>`;
+        list.appendChild(li);
+      });
+      container.classList.remove('hidden');
+      if (optBox.innerHTML.trim()) optBox.classList.remove('hidden');
+      document.getElementById('action-container').classList.remove('hidden');
+      document.getElementById('result-box').classList.add('hidden');
+      document.getElementById('status-box').classList.add('hidden');
+    }
+    function showStatus(msg, isError = false) {
+      const box = document.getElementById('status-box'), sp = document.getElementById('status-spinner');
+      box.className = `mt-5 p-3.5 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-3 ${isError ? 'bg-[#2a1518] border-[#5c262d] text-[#fca5a5]' : 'bg-[#0f1621] border-[#263448] text-[#cbd5e1]'}`;
+      sp.classList.toggle('hidden', isError);
+      document.getElementById('status-text').textContent = msg;
+    }
+    function showResult(blob, filename, detail = '') {
+      if (currentDownloadUrl) URL.revokeObjectURL(currentDownloadUrl);
+      currentDownloadUrl = URL.createObjectURL(blob);
+      document.getElementById('status-box').classList.add('hidden');
+      document.getElementById('result-box').classList.remove('hidden');
+      document.getElementById('result-detail').textContent = detail || `${filename} (${formatBytes(blob.size)})`;
+      const dl = document.getElementById('download-link');
+      dl.href = currentDownloadUrl;
+      dl.download = filename;
+    }
+
+    async function processCurrentTool() {
+      const btn = document.getElementById('process-btn');
+      btn.disabled = true;
+      try {
+        const actions = {
+          'word-to-pdf': processWordToPdf, 'excel-to-pdf': processExcelToPdf, 'merge-pdf': processMergePdf,
+          'split-pdf': processSplitPdf, 'compress-pdf': processCompressPdf, 'pdf-to-jpg': processPdfToJpg,
+          'jpg-to-pdf': processJpgToPdf, 'pdf-to-txt': processPdfToTxt, 'rotate-pdf': processRotatePdf,
+          'watermark-pdf': processWatermarkPdf
+        };
+        await actions[activeTool.id]();
+      } catch (e) { showStatus('Error: ' + (e.message || e), true); }
+      finally { btn.disabled = false; }
+    }
+
+    async function processWordToPdf() {
+      showStatus('Merender Word ke PDF...');
+      const f = selectedFiles[0], res = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+      const st = document.getElementById('render-staging');
+      st.innerHTML = `<div class="doc-render-area">${res.value}</div>`;
+      const out = f.name.replace(/\.docx$/i, '') + '.pdf';
+      const blob = await html2pdf().set({ margin: 10, filename: out, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' } }).from(st.firstElementChild).outputPdf('blob');
+      st.innerHTML = ''; showResult(blob, out);
+    }
+    async function processExcelToPdf() {
+      showStatus('Merender Excel ke PDF...');
+      const f = selectedFiles[0], wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      const st = document.getElementById('render-staging');
+      st.innerHTML = `<div class="doc-render-area"><h2>${wb.SheetNames[0]}</h2>${XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]])}</div>`;
+      const out = f.name.replace(/\.(xlsx|xls|csv)$/i, '') + '.pdf';
+      const blob = await html2pdf().set({ margin: 10, filename: out, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).from(st.firstElementChild).outputPdf('blob');
+      st.innerHTML = ''; showResult(blob, out);
+    }
+    async function processMergePdf() {
+      if (selectedFiles.length < 2) throw new Error('Pilih minimal 2 file PDF.');
+      showStatus('Menggabungkan PDF...');
+      const merged = await PDFLib.PDFDocument.create();
+      for (const f of selectedFiles) {
+        const pdf = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+        (await merged.copyPages(pdf, pdf.getPageIndices())).forEach(p => merged.addPage(p));
+      }
+      const blob = new Blob([await merged.save()], { type: 'application/pdf' });
+      showResult(blob, 'gabungan.pdf', `${selectedFiles.length} file digabungkan (${formatBytes(blob.size)})`);
+    }
+    function parsePageRange(str, total) {
+      const s = new Set();
+      str.split(',').forEach(part => {
+        part = part.trim();
+        if (part.includes('-')) {
+          const [a, b] = part.split('-').map(n => parseInt(n, 10));
+          for (let i = Math.max(1, a); i <= Math.min(total, b); i++) s.add(i - 1);
+        } else {
+          const n = parseInt(part, 10);
+          if (n >= 1 && n <= total) s.add(n - 1);
+        }
+      });
+      return [...s].sort((a, b) => a - b);
+    }
+    async function processSplitPdf() {
+      showStatus('Memisahkan PDF...');
+      const f = selectedFiles[0], base = f.name.replace(/\.pdf$/i, '');
+      const src = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+      const range = (document.getElementById('opt-split-range')?.value || '').trim();
+      if (range) {
+        const idx = parsePageRange(range, src.getPageCount());
+        if (!idx.length) throw new Error('Rentang tidak valid.');
+        const out = await PDFLib.PDFDocument.create();
+        (await out.copyPages(src, idx)).forEach(p => out.addPage(p));
+        showResult(new Blob([await out.save()], { type: 'application/pdf' }), `${base}_pilihan.pdf`);
+      } else {
+        const zip = new JSZip();
+        for (let i = 0; i < src.getPageCount(); i++) {
+          const single = await PDFLib.PDFDocument.create();
+          const [p] = await single.copyPages(src, [i]);
+          single.addPage(p);
+          zip.file(`${base}_hal_${i + 1}.pdf`, await single.save());
+        }
+        const z = await zip.generateAsync({ type: 'blob' });
+        showResult(z, `${base}_pisah.zip`, `${src.getPageCount()} halaman di ZIP (${formatBytes(z.size)})`);
+      }
+    }
+    async function processCompressPdf() {
+      showStatus('Mengompresi PDF...');
+      const f = selectedFiles[0], q = parseFloat(document.getElementById('opt-compress-level')?.value || '0.75');
+      const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, out = await PDFLib.PDFDocument.create();
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i), vp = page.getViewport({ scale: q < 0.7 ? 1.1 : 1.4 });
+        const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const img = await out.embedJpg(await (await fetch(c.toDataURL('image/jpeg', q))).arrayBuffer());
+        out.addPage([vp.width, vp.height]).drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
+      }
+      const blob = new Blob([await out.save()], { type: 'application/pdf' });
+      const pct = Math.round((1 - blob.size / f.size) * 100);
+      showResult(blob, f.name.replace(/\.pdf$/i, '') + '_kompres.pdf', pct > 0 ? `${formatBytes(f.size)} → ${formatBytes(blob.size)} (hemat ${pct}%)` : `Ukuran: ${formatBytes(blob.size)}`);
+    }
+    async function processPdfToJpg() {
+      showStatus('Mengonversi ke JPG...');
+      const f = selectedFiles[0], base = f.name.replace(/\.pdf$/i, ''), scale = parseFloat(document.getElementById('opt-jpg-scale')?.value || '2');
+      const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise, zip = new JSZip();
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i), vp = page.getViewport({ scale });
+        const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        zip.file(`${base}_hal_${i}.jpg`, c.toDataURL('image/jpeg', 0.92).split(',')[1], { base64: true });
+      }
+      const z = await zip.generateAsync({ type: 'blob' });
+      showResult(z, `${base}_jpg.zip`, `${pdf.numPages} gambar (${formatBytes(z.size)})`);
+    }
+    async function processJpgToPdf() {
+      showStatus('Menyusun PDF...');
+      const doc = await PDFLib.PDFDocument.create();
+      for (const f of selectedFiles) {
+        const b = await f.arrayBuffer();
+        let img = f.type === 'image/png' ? await doc.embedPng(b) : await doc.embedJpg(f.type === 'image/webp' ? await (async () => {
+          const bm = await createImageBitmap(f), c = document.createElement('canvas');
+          c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0);
+          return (await fetch(c.toDataURL('image/jpeg', 0.92))).arrayBuffer();
+        })() : b);
+        doc.addPage([img.width, img.height]).drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+      }
+      showResult(new Blob([await doc.save()], { type: 'application/pdf' }), 'gambar.pdf');
+    }
+    async function processPdfToTxt() {
+      showStatus('Mengekstrak teks...');
+      const f = selectedFiles[0], pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+      let txt = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const c = await (await pdf.getPage(i)).getTextContent();
+        txt += `--- Halaman ${i} ---
+${c.items.map(x => x.str).join(' ')}
+
+`;
+      }
+      showResult(new Blob([txt], { type: 'text/plain;charset=utf-8' }), f.name.replace(/\.pdf$/i, '') + '.txt');
+    }
+    async function processRotatePdf() {
+      showStatus('Memutar PDF...');
+      const f = selectedFiles[0], ang = parseInt(document.getElementById('opt-rotate')?.value || '90', 10);
+      const doc = await PDFLib.PDFDocument.load(await f.arrayBuffer());
+      doc.getPages().forEach(p => p.setRotation(PDFLib.degrees((p.getRotation().angle + ang) % 360)));
+      showResult(new Blob([await doc.save()], { type: 'application/pdf' }), f.name.replace(/\.pdf$/i, '') + '_rotated.pdf');
+    }
+    async function processWatermarkPdf() {
+      showStatus('Menambah watermark...');
+      const f = selectedFiles[0], txt = (document.getElementById('opt-watermark-text')?.value || 'KONFIDENSIAL').trim();
+      const op = parseFloat(document.getElementById('opt-watermark-opacity')?.value || '0.22');
+      const doc = await PDFLib.PDFDocument.load(await f.arrayBuffer()), font = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+      doc.getPages().forEach(p => {
+        const { width, height } = p.getSize();
+        p.drawText(txt, { x: width * 0.14, y: height * 0.42, size: Math.min(width, height) * 0.095, font, color: PDFLib.rgb(0.65, 0.95, 0.77), opacity: Math.max(0.05, Math.min(1, op)), rotate: PDFLib.degrees(35) });
+      });
+      showResult(new Blob([await doc.save()], { type: 'application/pdf' }), f.name.replace(/\.pdf$/i, '') + '_watermark.pdf');
+    }
+
+    renderTools();
+  </script>
+</body>
+</html>
